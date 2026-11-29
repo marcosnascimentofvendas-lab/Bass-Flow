@@ -15,11 +15,19 @@ import {
   ListMusic,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
+  ChevronDown,
   ArrowUp,
   ArrowDown as ArrowDownIcon,
   Eye,
   EyeOff,
-  Layers
+  Layers,
+  Check,
+  Sun,
+  Moon,
+  Clock,
+  Share2,
+  Copy
 } from 'lucide-react';
 
 // --- BANCO DE DADOS DE MÚSICAS PRÉ-CARREGADAS COM 4 E 5 CORDAS ---
@@ -156,8 +164,30 @@ const INITIAL_SONGS = [
 const SHARPS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const FLATS = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
 
+const CHORD_VARIATIONS_WHEEL = [
+  { value: '', label: 'Maior' },
+  { value: 'm', label: 'm (Menor)' },
+  { value: '6', label: '6' },
+  { value: 'm6', label: 'm6' },
+  { value: '7', label: '7' },
+  { value: 'maj7', label: 'maj7' },
+  { value: 'm7', label: 'm7' },
+  { value: 'm(maj7)', label: 'm(maj7)' },
+  { value: '9', label: '9' },
+  { value: 'add9', label: 'add9' },
+  { value: 'm9', label: 'm9' },
+  { value: 'maj9', label: 'maj9' },
+  { value: 'sus4', label: 'sus4' },
+  { value: '7sus4', label: '7sus4' },
+  { value: '11', label: '11' },
+  { value: 'm11', label: 'm11' },
+  { value: '13', label: '13' },
+  { value: 'dim', label: 'dim (°)' },
+  { value: 'm7(b5)', label: 'm7(b5)' },
+  { value: 'aug', label: 'aug (+)' }
+];
+
 const COMMON_CHORD_BUTTONS = [
-  'C', 'D', 'E', 'F', 'G', 'A', 'B',
   'Cm', 'Dm', 'Em', 'F#m', 'Gm', 'Am', 'Bm', 'C#m',
   'C/E', 'D/F#', 'G/B', 'A/C#', 'F#/A#',
   '7', 'maj7', 'm7', 'sus4', 'add9'
@@ -190,6 +220,130 @@ const NASHVILLE_MINOR_STEPS = [
   { degree: 'b6', semitones: 8, suffix7: 'maj7', triadSuffix: '' },
   { degree: 'b7', semitones: 10, suffix7: '7', triadSuffix: '' }
 ];
+
+const isDaytimeByClock = () => {
+  const hour = new Date().getHours();
+  return hour >= 6 && hour < 18;
+};
+
+// --- COMPONENTE DE ROLETA (DRUM PICKER) ---
+function WheelPicker({ title, items, selectedValue, onChange, isLight }) {
+  const listRef = useRef(null);
+  const scrollTimerRef = useRef(null);
+  const isProgrammaticScrollRef = useRef(false);
+  const ITEM_HEIGHT = 36;
+
+  const selectedIndex = useMemo(() => {
+    const idx = items.findIndex(item => item.value === selectedValue);
+    return idx >= 0 ? idx : 0;
+  }, [items, selectedValue]);
+
+  useEffect(() => {
+    const el = listRef.current;
+    if (!el) return;
+    const targetTop = selectedIndex * ITEM_HEIGHT;
+    if (Math.abs(el.scrollTop - targetTop) > 2) {
+      isProgrammaticScrollRef.current = true;
+      el.scrollTo({ top: targetTop, behavior: 'smooth' });
+      const t = setTimeout(() => {
+        isProgrammaticScrollRef.current = false;
+      }, 220);
+      return () => clearTimeout(t);
+    }
+  }, [selectedIndex]);
+
+  const handleScroll = () => {
+    if (isProgrammaticScrollRef.current) return;
+    if (scrollTimerRef.current) clearTimeout(scrollTimerRef.current);
+
+    scrollTimerRef.current = setTimeout(() => {
+      const el = listRef.current;
+      if (!el) return;
+      const idx = Math.round(el.scrollTop / ITEM_HEIGHT);
+      const clampedIdx = Math.max(0, Math.min(items.length - 1, idx));
+      if (items[clampedIdx] && items[clampedIdx].value !== selectedValue) {
+        onChange(items[clampedIdx].value);
+      }
+    }, 70);
+  };
+
+  const stepSelection = (delta) => {
+    const nextIdx = (selectedIndex + delta + items.length) % items.length;
+    onChange(items[nextIdx].value);
+  };
+
+  return (
+    <div className={`flex flex-col items-center rounded-xl p-2 select-none border ${
+      isLight ? 'bg-zinc-100 border-zinc-300' : 'bg-zinc-900/95 border-zinc-800'
+    }`}>
+      <div className="w-full flex items-center justify-between px-1 mb-1">
+        <span className={`text-[10px] font-bold uppercase tracking-wider ${
+          isLight ? 'text-zinc-600' : 'text-zinc-400'
+        }`}>{title}</span>
+        <div className="flex items-center gap-0.5">
+          <button
+            type="button"
+            onClick={() => stepSelection(-1)}
+            className={`p-0.5 rounded ${isLight ? 'hover:bg-zinc-200 text-zinc-700' : 'hover:bg-zinc-800 text-zinc-400 hover:text-white'}`}
+            title="Anterior"
+          >
+            <ChevronUp size={13} />
+          </button>
+          <button
+            type="button"
+            onClick={() => stepSelection(1)}
+            className={`p-0.5 rounded ${isLight ? 'hover:bg-zinc-200 text-zinc-700' : 'hover:bg-zinc-800 text-zinc-400 hover:text-white'}`}
+            title="Próximo"
+          >
+            <ChevronDown size={13} />
+          </button>
+        </div>
+      </div>
+
+      <div className={`relative w-full h-[108px] overflow-hidden rounded-lg border ${
+        isLight ? 'bg-white border-zinc-300' : 'bg-zinc-950 border-zinc-800/90'
+      }`}>
+        <div className={`pointer-events-none absolute inset-x-1 top-[36px] h-[36px] rounded-md border-y z-10 ${
+          isLight ? 'bg-red-500/10 border-red-500/35' : 'bg-emerald-500/15 border-emerald-500/45'
+        }`} />
+        <div className={`pointer-events-none absolute inset-x-0 top-0 h-8 bg-gradient-to-b to-transparent z-20 ${
+          isLight ? 'from-white via-white/80' : 'from-zinc-950 via-zinc-950/75'
+        }`} />
+        <div className={`pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t to-transparent z-20 ${
+          isLight ? 'from-white via-white/80' : 'from-zinc-950 via-zinc-950/75'
+        }`} />
+
+        <div
+          ref={listRef}
+          onScroll={handleScroll}
+          className="h-full overflow-y-auto snap-y snap-mandatory no-scrollbar"
+          style={{ scrollbarWidth: 'none' }}
+        >
+          <div style={{ height: `${ITEM_HEIGHT}px` }} />
+          {items.map((item, idx) => {
+            const isSelected = idx === selectedIndex;
+            return (
+              <button
+                key={`${item.value}-${idx}`}
+                type="button"
+                onClick={() => onChange(item.value)}
+                style={{ height: `${ITEM_HEIGHT}px` }}
+                className={`w-full snap-center flex items-center justify-center font-mono transition-all px-2 truncate ${
+                  isSelected
+                    ? `text-sm font-black scale-105 ${isLight ? 'text-red-600' : 'text-amber-300'}`
+                    : `text-xs font-medium ${isLight ? 'text-zinc-400 hover:text-zinc-700' : 'text-zinc-500 hover:text-zinc-300'}`
+                }`}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+          <div style={{ height: `${ITEM_HEIGHT}px` }} />
+        </div>
+      </div>
+    </div>
+  );
+}
 
 const isLikelyChordLine = (line) => {
   const trimmed = line.trim();
@@ -514,21 +668,172 @@ const hasMeaningfulTab = (line) => {
   return /[0-9x/hpb~]/i.test(raw);
 };
 
-const getSectionBadgeStyle = (sectionName = '') => {
+// --- FORMATADOR DE CIFRA PARA VÍDEOS (YOUTUBE / TIKTOK) ---
+const formatTwoLineChordAndLyric = (rawLine, transposeSemitones, preferFlats) => {
+  const tokens = parseChordLine(rawLine);
+  let chordRow = '';
+  let lyricRow = '';
+
+  tokens.forEach(token => {
+    const chord = token.chord
+      ? transposeFullChord(token.chord, transposeSemitones, preferFlats)
+      : '';
+    const text = token.text || '';
+
+    if (chord) {
+      if (chordRow.length > lyricRow.length) {
+        lyricRow += ' '.repeat(chordRow.length - lyricRow.length);
+      } else if (lyricRow.length > chordRow.length) {
+        chordRow += ' '.repeat(lyricRow.length - chordRow.length);
+      }
+      chordRow += chord + ' ';
+      lyricRow += text;
+    } else {
+      lyricRow += text;
+    }
+  });
+
+  return {
+    chordRow: chordRow.trimEnd(),
+    lyricRow: lyricRow.trimEnd()
+  };
+};
+
+const buildSocialVideoExportText = ({
+  song,
+  currentKey,
+  scaleMode,
+  harmonicField,
+  transposeSemitones,
+  preferFlats,
+  platform,
+  includeTabs,
+  bassStringsChoice
+}) => {
+  if (!song) return '';
+
+  const modeLabel = scaleMode === 'minor' ? 'Menor' : 'Maior';
+  const fieldSummary = harmonicField.map(item => `${item.degree}: ${item.triad}`).join(' | ');
+  const allChords = [];
+
+  (song.sections || []).forEach(sec => {
+    (sec.lines || []).forEach(line => {
+      parseChordLine(line.text).forEach(tok => {
+        if (tok.chord) {
+          const transposed = transposeFullChord(tok.chord, transposeSemitones, preferFlats);
+          if (!allChords.includes(transposed)) allChords.push(transposed);
+        }
+      });
+    });
+  });
+
+  if (platform === 'tiktok') {
+    const linesOut = [
+      `🎸 ${song.title} - ${song.artist} (Bass Cover / Cifra)`,
+      `🎵 Tom: ${currentKey} (${modeLabel}) | ⏱️ ${song.bpm} BPM`,
+      `🎼 Acordes: ${allChords.join(' • ') || currentKey}`,
+      `📊 Campo Harmônico: ${fieldSummary}`,
+      ``,
+      `Salva esse vídeo pra tocar junto no ensaio! 👇`,
+      `#baixo #contrabaixo #basscover #cifra #louvor #worship #baixista #tagima`
+    ];
+    return linesOut.join('\n');
+  }
+
+  const out = [
+    `🎸 ${song.title.toUpperCase()} - ${song.artist}`,
+    `🎵 Tom: ${currentKey} (${modeLabel}) | ⏱️ Andamento: ${song.bpm} BPM | 🎸 Baixo ${bassStringsChoice} cordas`,
+    `📊 Campo Harmônico (Nashville): ${fieldSummary}`,
+    ``,
+    `⏱️ CAPÍTULOS DO VÍDEO:`
+  ];
+
+  let secSeconds = 0;
+  (song.sections || []).forEach((sec) => {
+    const mins = String(Math.floor(secSeconds / 60)).padStart(2, '0');
+    const secs = String(secSeconds % 60).padStart(2, '0');
+    out.push(`${mins}:${secs} - ${sec.sectionName}`);
+    secSeconds += Math.max(25, (sec.lines?.length || 1) * 14);
+  });
+
+  out.push(``, `📜 CIFRA COMPLETA:`);
+
+  (song.sections || []).forEach(sec => {
+    out.push(``, `[${sec.sectionName}]`);
+    (sec.lines || []).forEach(line => {
+      const { chordRow, lyricRow } = formatTwoLineChordAndLyric(line.text, transposeSemitones, preferFlats);
+      if (chordRow) out.push(chordRow);
+      if (lyricRow) out.push(lyricRow);
+
+      if (includeTabs && hasMeaningfulTab(line)) {
+        const tabText = bassStringsChoice === '5'
+          ? (line.tab5 || convert4to5StringsTab(line.tab4 || line.tab || ''))
+          : (line.tab4 || line.tab || '');
+        if (tabText) {
+          out.push(tabText);
+        }
+      }
+    });
+  });
+
+  out.push(
+    ``,
+    `-----------------------------------------`,
+    `#contrabaixo #basscover #tablatura #cifra #worship #bassplayer #louvor #musica`
+  );
+
+  return out.join('\n');
+};
+
+const getSectionBadgeStyle = (sectionName = '', isLight = false) => {
   const lower = sectionName.toLowerCase();
   if (lower.includes('refrão') || lower.includes('refrao') || lower.includes('chorus')) {
-    return 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
+    return isLight
+      ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+      : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
   }
   if (lower.includes('solo') || lower.includes('interlúdio') || lower.includes('interludio') || lower.includes('ponte')) {
-    return 'bg-cyan-500/15 text-cyan-300 border-cyan-500/35';
+    return isLight
+      ? 'bg-cyan-100 text-cyan-800 border-cyan-300'
+      : 'bg-cyan-500/15 text-cyan-300 border-cyan-500/35';
   }
   if (lower.includes('intro') || lower.includes('pré-refrão') || lower.includes('pre-refrao') || lower.includes('final')) {
-    return 'bg-amber-500/15 text-amber-300 border-amber-500/35';
+    return isLight
+      ? 'bg-amber-100 text-amber-900 border-amber-300'
+      : 'bg-amber-500/15 text-amber-300 border-amber-500/35';
   }
-  return 'bg-zinc-800/80 text-zinc-300 border-zinc-700/60';
+  return isLight
+    ? 'bg-zinc-200 text-zinc-800 border-zinc-300'
+    : 'bg-zinc-800/80 text-zinc-300 border-zinc-700/60';
 };
 
 export default function App() {
+  const [themePreference, setThemePreference] = useState(() => {
+    try {
+      return localStorage.getItem('bass_flow_theme_pref') || 'auto';
+    } catch {
+      return 'auto';
+    }
+  });
+  const [clockIsDay, setClockIsDay] = useState(isDaytimeByClock);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('bass_flow_theme_pref', themePreference);
+    } catch {
+      // ignora erro de storage
+    }
+  }, [themePreference]);
+
+  useEffect(() => {
+    if (themePreference !== 'auto') return;
+    setClockIsDay(isDaytimeByClock());
+    const timer = setInterval(() => {
+      setClockIsDay(isDaytimeByClock());
+    }, 60000);
+    return () => clearInterval(timer);
+  }, [themePreference]);
+
   const [songs, setSongs] = useState(() => {
     try {
       const saved = localStorage.getItem('bass_flow_songs_v1');
@@ -583,6 +888,19 @@ export default function App() {
   const [activeSectionIdx, setActiveSectionIdx] = useState(0);
   const [activeLineIdx, setActiveLineIdx] = useState(0);
   const [selectedSlotIdx, setSelectedSlotIdx] = useState(0);
+
+  const [wheelRootNote, setWheelRootNote] = useState('C');
+  const [wheelVariation, setWheelVariation] = useState('');
+  const [wheelBassNote, setWheelBassNote] = useState('');
+  const [customChordInput, setCustomChordInput] = useState('');
+
+  // Estados do Modal de Exportação para Vídeos (YouTube / TikTok)
+  const [isSocialExportOpen, setIsSocialExportOpen] = useState(false);
+  const [exportPlatform, setExportPlatform] = useState('youtube');
+  const [exportIncludeTabs, setExportIncludeTabs] = useState(true);
+  const [exportBassStrings, setExportBassStrings] = useState('5');
+  const [copiedExportFeedback, setCopiedExportFeedback] = useState(false);
+
   const [rawTextImportModal, setRawTextImportModal] = useState(false);
   const [rawCifraInput, setRawCifraInput] = useState('');
 
@@ -593,6 +911,8 @@ export default function App() {
   const [newSongKey, setNewSongKey] = useState('C');
   const [newSongScaleMode, setNewSongScaleMode] = useState('major');
   const [newSongContent, setNewSongContent] = useState('');
+
+  const isDay = themePreference === 'day' || (themePreference === 'auto' && clockIsDay);
 
   useEffect(() => {
     try {
@@ -784,6 +1104,67 @@ export default function App() {
     return getNashvilleHarmonicField(currentKey, activeScaleMode, preferFlats);
   }, [currentKey, activeScaleMode, preferFlats]);
 
+  const generatedVideoText = useMemo(() => {
+    return buildSocialVideoExportText({
+      song: activeSong,
+      currentKey,
+      scaleMode: activeScaleMode,
+      harmonicField,
+      transposeSemitones,
+      preferFlats,
+      platform: exportPlatform,
+      includeTabs: exportIncludeTabs,
+      bassStringsChoice: exportBassStrings
+    });
+  }, [
+    activeSong,
+    currentKey,
+    activeScaleMode,
+    harmonicField,
+    transposeSemitones,
+    preferFlats,
+    exportPlatform,
+    exportIncludeTabs,
+    exportBassStrings
+  ]);
+
+  const handleCopyExportText = async () => {
+    try {
+      await navigator.clipboard.writeText(generatedVideoText);
+      setCopiedExportFeedback(true);
+      setTimeout(() => setCopiedExportFeedback(false), 2000);
+    } catch {
+      const textarea = document.createElement('textarea');
+      textarea.value = generatedVideoText;
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textarea);
+      setCopiedExportFeedback(true);
+      setTimeout(() => setCopiedExportFeedback(false), 2000);
+    }
+  };
+
+  const chromaticNotes = useMemo(() => {
+    return preferFlats ? FLATS : SHARPS;
+  }, [preferFlats]);
+
+  const rootWheelItems = useMemo(() => {
+    return chromaticNotes.map(note => ({ value: note, label: note }));
+  }, [chromaticNotes]);
+
+  const bassWheelItems = useMemo(() => {
+    return [
+      { value: '', label: 'Padrão' },
+      ...chromaticNotes.map(note => ({ value: note, label: `/${note}` }))
+    ];
+  }, [chromaticNotes]);
+
+  const builtWheelChord = useMemo(() => {
+    const bassPart = wheelBassNote && wheelBassNote !== wheelRootNote ? `/${wheelBassNote}` : '';
+    return `${wheelRootNote}${wheelVariation}${bassPart}`;
+  }, [wheelRootNote, wheelVariation, wheelBassNote]);
+
   const filteredSongs = useMemo(() => {
     const q = searchQuery.toLowerCase();
     return songs.filter(s => s.title.toLowerCase().includes(q) || s.artist.toLowerCase().includes(q));
@@ -865,6 +1246,10 @@ export default function App() {
     setActiveSectionIdx(0);
     setActiveLineIdx(0);
     setSelectedSlotIdx(0);
+    setWheelRootNote(extractRootNote(activeSong.originalKey || 'C'));
+    setWheelVariation('');
+    setWheelBassNote('');
+    setCustomChordInput('');
     setIsFullSongEditorOpen(true);
   };
 
@@ -916,13 +1301,23 @@ export default function App() {
   };
 
   const insertChordIntoActiveSyllable = (chordName) => {
+    if (!chordName || !chordName.trim()) return;
     const secIdx = activeSectionIdx;
     const lineIdx = activeLineIdx;
     const targetLine = editSongForm.sections[secIdx]?.lines[lineIdx];
     if (!targetLine) return;
 
-    const updatedText = attachChordToSlot(targetLine.text, selectedSlotIdx, chordName);
+    const updatedText = attachChordToSlot(targetLine.text, selectedSlotIdx, chordName.trim());
     updateLineTextInEditor(secIdx, lineIdx, updatedText);
+  };
+
+  const handleToggleFlatsInEditor = () => {
+    setPreferFlats(prev => {
+      const next = !prev;
+      setWheelRootNote(r => transposeSingleNote(r, 0, next));
+      setWheelBassNote(b => (b ? transposeSingleNote(b, 0, next) : ''));
+      return next;
+    });
   };
 
   const handleAddSection = (presetName = "Nova Seção") => {
@@ -1059,42 +1454,66 @@ export default function App() {
 
   const currentEditSection = editSongForm.sections[activeSectionIdx] || { sectionName: '', lines: [] };
 
+  const ui = {
+    appBg: isDay ? 'bg-white text-zinc-950' : (stageMode ? 'bg-black text-amber-100' : 'bg-zinc-950 text-zinc-100'),
+    sidebarBg: isDay ? 'bg-zinc-50 border-zinc-200' : 'bg-zinc-900 border-zinc-800',
+    subBarBg: isDay ? 'bg-zinc-100/90 border-zinc-200' : 'bg-zinc-950/60 border-zinc-800',
+    headerBg: isDay
+      ? 'bg-white/95 border-zinc-200 text-zinc-900 backdrop-blur-md'
+      : (stageMode ? 'bg-zinc-950 border-amber-900/40 text-amber-100' : 'bg-zinc-900/90 border-zinc-800 backdrop-blur-md'),
+    sheetBg: isDay
+      ? 'bg-white'
+      : (stageMode ? 'bg-zinc-950' : 'bg-gradient-to-b from-zinc-950 via-zinc-900 to-zinc-950'),
+    panelBg: isDay ? 'bg-zinc-50 border-zinc-200' : 'bg-zinc-900 border-zinc-800',
+    surfaceBg: isDay ? 'bg-white border-zinc-300 text-zinc-900' : 'bg-zinc-950 border-zinc-800 text-zinc-100',
+    mutedText: isDay ? 'text-zinc-600' : 'text-zinc-400',
+    subtleText: isDay ? 'text-zinc-500' : 'text-zinc-500',
+    lyricText: isDay ? 'text-zinc-950 font-semibold' : 'text-zinc-200 font-medium',
+    chordText: isDay ? 'text-red-600 font-extrabold' : 'text-amber-400 font-bold',
+    accentText: isDay ? 'text-emerald-700' : 'text-emerald-400',
+    divider: isDay ? 'border-zinc-200' : 'border-zinc-800/80'
+  };
+
   return (
-    <div className={`flex h-screen w-full select-none overflow-hidden font-sans transition-colors duration-300 ${stageMode ? 'bg-black text-amber-100' : 'bg-zinc-950 text-zinc-100'}`}>
+    <div className={`flex h-screen w-full select-none overflow-hidden font-sans transition-colors duration-300 ${ui.appBg}`}>
 
       {/* PAINEL LATERAL (BIBLIOTECA & MONTADOR DE SETLIST) */}
       {sidebarOpen && !isLiveMode && (
-        <aside className="w-72 md:w-80 bg-zinc-900 border-r border-zinc-800 flex flex-col z-20 shrink-0 select-text">
-          <div className="p-4 border-b border-zinc-800 flex items-center justify-between">
+        <aside className={`w-72 md:w-80 border-r flex flex-col z-20 shrink-0 select-text transition-colors ${ui.sidebarBg}`}>
+          <div className={`p-4 border-b flex items-center justify-between ${ui.divider}`}>
             <div className="flex items-center gap-2">
-              <div className="p-2 bg-emerald-500/20 text-emerald-400 rounded-lg">
+              <div className={`p-2 rounded-lg ${isDay ? 'bg-emerald-100 text-emerald-700' : 'bg-emerald-500/20 text-emerald-400'}`}>
                 <Guitar size={22} className="stroke-[2.5]" />
               </div>
               <div>
-                <h1 className="font-extrabold text-sm tracking-wide flex items-center gap-1 text-zinc-100">
+                <h1 className={`font-extrabold text-sm tracking-wide flex items-center gap-1 ${isDay ? 'text-zinc-900' : 'text-zinc-100'}`}>
                   BASS FLOW <span className="text-[10px] bg-emerald-500 text-zinc-950 font-black px-1.5 py-0.5 rounded uppercase">PRO</span>
                 </h1>
-                <p className="text-[11px] text-zinc-400">Tabs de 4 e 5 Cordas & Louvor</p>
+                <p className={`text-[11px] ${ui.mutedText}`}>Tabs de 4 e 5 Cordas & Louvor</p>
               </div>
             </div>
             <button
               type="button"
               onClick={() => setIsAddModalOpen(true)}
               title="Adicionar Nova Música"
-              className="p-2 hover:bg-zinc-800 text-emerald-400 hover:text-emerald-300 rounded-lg border border-emerald-500/30 transition-all flex items-center justify-center"
+              className={`p-2 rounded-lg border transition-all flex items-center justify-center ${
+                isDay
+                  ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-300'
+                  : 'hover:bg-zinc-800 text-emerald-400 hover:text-emerald-300 border-emerald-500/30'
+              }`}
             >
               <Plus size={18} />
             </button>
           </div>
 
-          <div className="flex border-b border-zinc-800 bg-zinc-950/60 p-1">
+          <div className={`flex border-b p-1 ${ui.subBarBg}`}>
             <button
               type="button"
               onClick={() => setActiveTabMenu('library')}
               className={`flex-1 py-1.5 text-xs font-bold rounded-md flex items-center justify-center gap-1.5 transition-all ${
                 activeTabMenu === 'library'
-                  ? 'bg-zinc-800 text-emerald-400 shadow'
-                  : 'text-zinc-400 hover:text-zinc-200'
+                  ? (isDay ? 'bg-white text-emerald-700 shadow-sm border border-zinc-200' : 'bg-zinc-800 text-emerald-400 shadow')
+                  : `${ui.mutedText} hover:text-emerald-600`
               }`}
             >
               <BookOpen size={14} />
@@ -1106,7 +1525,7 @@ export default function App() {
               className={`flex-1 py-1.5 text-xs font-bold rounded-md flex items-center justify-center gap-1.5 transition-all ${
                 activeTabMenu === 'setlist'
                   ? 'bg-emerald-600 text-white shadow'
-                  : 'text-zinc-400 hover:text-zinc-200'
+                  : `${ui.mutedText} hover:text-emerald-600`
               }`}
             >
               <ListMusic size={14} />
@@ -1116,27 +1535,29 @@ export default function App() {
 
           {activeTabMenu === 'library' ? (
             <>
-              <div className="p-3 border-b border-zinc-800/60">
+              <div className={`p-3 border-b ${ui.divider}`}>
                 <div className="relative">
-                  <Search size={15} className="absolute left-3 top-2.5 text-zinc-500" />
+                  <Search size={15} className={`absolute left-3 top-2.5 ${ui.subtleText}`} />
                   <input
                     type="text"
                     placeholder="Buscar no repertório..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full bg-zinc-950/80 border border-zinc-800 text-xs rounded-lg pl-9 pr-3 py-2 text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-emerald-500/60"
+                    className={`w-full border text-xs rounded-lg pl-9 pr-3 py-2 focus:outline-none focus:border-emerald-500 ${ui.surfaceBg}`}
                   />
                 </div>
               </div>
 
               <div className="flex-1 overflow-y-auto p-2 space-y-1.5 custom-scrollbar">
                 {filteredSongs.length === 0 ? (
-                  <div className="p-4 text-center space-y-2 text-xs text-zinc-400">
+                  <div className={`p-4 text-center space-y-2 text-xs ${ui.mutedText}`}>
                     <p>Nenhuma cifra no repertório.</p>
                     <button
                       type="button"
                       onClick={handleRestoreInitialSongs}
-                      className="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-emerald-400 font-semibold"
+                      className={`px-3 py-1.5 rounded-lg font-semibold ${
+                        isDay ? 'bg-zinc-200 hover:bg-zinc-300 text-emerald-800' : 'bg-zinc-800 hover:bg-zinc-700 text-emerald-400'
+                      }`}
                     >
                       Restaurar músicas iniciais
                     </button>
@@ -1151,18 +1572,22 @@ export default function App() {
                         onClick={() => setSelectedSongId(song.id)}
                         className={`group relative flex items-center justify-between p-3 rounded-xl cursor-pointer transition-all border ${
                           isSelected
-                            ? 'bg-emerald-950/40 border-emerald-500/50 text-white shadow-lg shadow-emerald-950/20'
-                            : 'border-transparent hover:bg-zinc-800/60 text-zinc-400 hover:text-zinc-200'
+                            ? (isDay
+                                ? 'bg-emerald-50 border-emerald-400 text-zinc-900 shadow-sm'
+                                : 'bg-emerald-950/40 border-emerald-500/50 text-white shadow-lg shadow-emerald-950/20')
+                            : (isDay
+                                ? 'border-transparent hover:bg-zinc-200/70 text-zinc-700'
+                                : 'border-transparent hover:bg-zinc-800/60 text-zinc-400 hover:text-zinc-200')
                         }`}
                       >
                         <div className="min-w-0 pr-2">
                           <div className="font-semibold text-sm truncate flex items-center gap-1.5">
                             {song.title}
                           </div>
-                          <div className="text-xs text-zinc-400 truncate flex items-center gap-2 mt-0.5">
+                          <div className={`text-xs truncate flex items-center gap-2 mt-0.5 ${ui.mutedText}`}>
                             <span>{song.artist}</span>
                             <span>•</span>
-                            <span className="text-emerald-400 font-mono font-medium">
+                            <span className={`font-mono font-bold ${isDay ? 'text-red-600' : 'text-emerald-400'}`}>
                               {song.originalKey} {song.scaleMode === 'minor' ? 'm' : ''}
                             </span>
                           </div>
@@ -1177,8 +1602,8 @@ export default function App() {
                             }}
                             className={`p-1.5 rounded-md text-xs transition-all ${
                               isInSetlist
-                                ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40'
-                                : 'text-zinc-500 hover:text-white hover:bg-zinc-800'
+                                ? (isDay ? 'bg-emerald-100 text-emerald-700 border border-emerald-300' : 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40')
+                                : `${ui.subtleText} hover:text-emerald-600`
                             }`}
                             title={isInSetlist ? "Remover do Setlist" : "Adicionar ao Setlist"}
                           >
@@ -1193,7 +1618,7 @@ export default function App() {
                                 handleDeleteSong(song.id);
                               }
                             }}
-                            className="p-1.5 rounded-md text-zinc-500 hover:text-red-400 hover:bg-red-500/10 transition-all"
+                            className={`p-1.5 rounded-md transition-all ${ui.subtleText} hover:text-red-500`}
                             title="Excluir cifra do repertório"
                           >
                             <Trash2 size={14} />
@@ -1212,14 +1637,14 @@ export default function App() {
                   type="button"
                   onClick={handleStartLiveMode}
                   disabled={setlistSongs.length === 0}
-                  className="w-full py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-xl text-xs font-black tracking-wider uppercase flex items-center justify-center gap-2 shadow-lg shadow-emerald-950/50 transition-all disabled:opacity-50"
+                  className="w-full py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-xl text-xs font-black tracking-wider uppercase flex items-center justify-center gap-2 shadow-lg transition-all disabled:opacity-50"
                 >
                   <Play size={15} fill="currentColor" />
                   <span>Iniciar Modo Live / Palco</span>
                 </button>
               </div>
 
-              <div className="px-2 text-[10px] font-bold tracking-wider text-zinc-500 uppercase">
+              <div className={`px-2 text-[10px] font-bold tracking-wider uppercase ${ui.subtleText}`}>
                 Ordem do Culto / Show ({setlistSongs.length})
               </div>
 
@@ -1229,17 +1654,19 @@ export default function App() {
                   onClick={() => setSelectedSongId(song.id)}
                   className={`flex items-center justify-between p-2.5 rounded-xl border transition-all ${
                     activeSong?.id === song.id
-                      ? 'bg-emerald-950/50 border-emerald-500/50 text-white'
-                      : 'bg-zinc-950/40 border-zinc-800/80 text-zinc-300'
+                      ? (isDay ? 'bg-emerald-50 border-emerald-400 text-zinc-900' : 'bg-emerald-950/50 border-emerald-500/50 text-white')
+                      : `${ui.surfaceBg}`
                   }`}
                 >
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-400 font-mono text-xs font-bold flex items-center justify-center shrink-0">
+                    <span className={`w-5 h-5 rounded-full font-mono text-xs font-bold flex items-center justify-center shrink-0 ${
+                      isDay ? 'bg-emerald-100 text-emerald-800' : 'bg-emerald-500/20 text-emerald-400'
+                    }`}>
                       {idx + 1}
                     </span>
                     <div className="min-w-0">
                       <p className="text-xs font-bold truncate">{song.title}</p>
-                      <p className="text-[10px] text-zinc-500 font-mono">{song.originalKey} • {song.bpm} BPM</p>
+                      <p className={`text-[10px] font-mono ${ui.subtleText}`}>{song.originalKey} • {song.bpm} BPM</p>
                     </div>
                   </div>
 
@@ -1251,7 +1678,7 @@ export default function App() {
                         moveSongInSetlist(idx, -1);
                       }}
                       disabled={idx === 0}
-                      className="p-1 text-zinc-500 hover:text-white disabled:opacity-30"
+                      className={`p-1 disabled:opacity-30 ${ui.subtleText}`}
                     >
                       <ArrowUp size={13} />
                     </button>
@@ -1262,7 +1689,7 @@ export default function App() {
                         moveSongInSetlist(idx, 1);
                       }}
                       disabled={idx === setlistSongs.length - 1}
-                      className="p-1 text-zinc-500 hover:text-white disabled:opacity-30"
+                      className={`p-1 disabled:opacity-30 ${ui.subtleText}`}
                     >
                       <ArrowDownIcon size={13} />
                     </button>
@@ -1272,7 +1699,7 @@ export default function App() {
                         e.stopPropagation();
                         toggleSongInSetlist(song.id);
                       }}
-                      className="p-1 text-zinc-500 hover:text-red-400"
+                      className={`p-1 hover:text-red-500 ${ui.subtleText}`}
                     >
                       <X size={13} />
                     </button>
@@ -1289,24 +1716,24 @@ export default function App() {
 
         {/* BARRA SUPERIOR DO MODO LIVE */}
         {isLiveMode && activeSong ? (
-          <header className="bg-emerald-950 border-b border-emerald-800 px-4 py-2 flex items-center justify-between text-white shrink-0 z-30">
+          <header className={`${isDay ? 'bg-emerald-900 border-emerald-950' : 'bg-emerald-950 border-emerald-800'} border-b px-4 py-2 flex items-center justify-between text-white shrink-0 z-30`}>
             <div className="flex items-center gap-3">
               <button
                 type="button"
                 onClick={() => setIsLiveMode(false)}
-                className="px-3 py-1 bg-emerald-900 hover:bg-emerald-800 text-emerald-200 rounded-lg text-xs font-bold border border-emerald-700 flex items-center gap-1"
+                className="px-3 py-1 bg-emerald-800 hover:bg-emerald-700 text-emerald-100 rounded-lg text-xs font-bold border border-emerald-600 flex items-center gap-1"
               >
                 <X size={14} />
                 <span>Sair do Live</span>
               </button>
 
-              <span className="text-xs font-mono font-bold text-emerald-300 bg-emerald-900/60 px-2.5 py-1 rounded-md border border-emerald-700/50">
+              <span className="text-xs font-mono font-bold text-emerald-200 bg-emerald-800/70 px-2.5 py-1 rounded-md border border-emerald-600/50">
                 MÚSICA {liveSongIndex + 1} DE {setlistSongs.length}
               </span>
             </div>
 
-            <div className="text-center font-bold text-sm text-emerald-100 flex items-center gap-2">
-              <span className="text-emerald-400 font-mono text-xs">{currentKey}</span>
+            <div className="text-center font-bold text-sm text-emerald-50 flex items-center gap-2">
+              <span className="text-emerald-300 font-mono text-xs">{currentKey}</span>
               <span>•</span>
               <span className="truncate max-w-[200px] sm:max-w-xs">{activeSong.title}</span>
             </div>
@@ -1325,7 +1752,7 @@ export default function App() {
                 type="button"
                 onClick={handleNextLiveSong}
                 disabled={liveSongIndex === setlistSongs.length - 1}
-                className="px-4 py-1.5 bg-emerald-500 hover:bg-emerald-400 text-zinc-950 rounded-lg text-xs font-black flex items-center gap-1 shadow-lg shadow-emerald-950/50 disabled:opacity-40"
+                className="px-4 py-1.5 bg-emerald-500 hover:bg-emerald-400 text-zinc-950 rounded-lg text-xs font-black flex items-center gap-1 shadow-lg disabled:opacity-40"
               >
                 <span className="hidden sm:inline">Próxima</span>
                 <ChevronRight size={16} />
@@ -1333,14 +1760,16 @@ export default function App() {
             </div>
           </header>
         ) : (
-          <header className={`border-b transition-colors px-3 py-2 shrink-0 flex flex-wrap items-center justify-between gap-2 ${
-            stageMode ? 'bg-zinc-950 border-amber-900/40 text-amber-100' : 'bg-zinc-900/90 border-zinc-800 backdrop-blur-md'
-          }`}>
+          <header className={`border-b transition-colors px-3 py-2 shrink-0 flex flex-wrap items-center justify-between gap-2 ${ui.headerBg}`}>
             <div className="flex items-center gap-2.5 min-w-0">
               <button
                 type="button"
                 onClick={() => setSidebarOpen(!sidebarOpen)}
-                className="p-2 hover:bg-zinc-800 text-zinc-300 rounded-lg transition-colors border border-zinc-700/50 shrink-0"
+                className={`p-2 rounded-lg transition-colors border shrink-0 ${
+                  isDay
+                    ? 'hover:bg-zinc-100 text-zinc-700 border-zinc-300'
+                    : 'hover:bg-zinc-800 text-zinc-300 border-zinc-700/50'
+                }`}
                 title="Abrir/Fechar Repertório & Setlist"
               >
                 <BookOpen size={18} />
@@ -1348,28 +1777,79 @@ export default function App() {
 
               {activeSong ? (
                 <div className="min-w-0">
-                  <h2 className="text-sm md:text-base font-bold truncate tracking-tight text-white flex items-center gap-2">
+                  <h2 className={`text-sm md:text-base font-bold truncate tracking-tight flex items-center gap-2 ${isDay ? 'text-zinc-950' : 'text-white'}`}>
                     {activeSong.title}
-                    <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-mono">
+                    <span className={`text-xs px-2 py-0.5 rounded-full font-mono border ${
+                      isDay
+                        ? 'bg-red-50 text-red-600 border-red-200 font-bold'
+                        : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+                    }`}>
                       {currentKey} {transposeSemitones !== 0 && (`${transposeSemitones > 0 ? '+' : ''}${transposeSemitones}`)}
                     </span>
                   </h2>
-                  <p className="text-[11px] text-zinc-400 truncate">
-                    {activeSong.artist} • Original: <span className="text-zinc-200 font-semibold">{activeSong.originalKey}</span> • {metronomeBpm} BPM
+                  <p className={`text-[11px] truncate ${ui.mutedText}`}>
+                    {activeSong.artist} • Original: <span className={`font-semibold ${isDay ? 'text-zinc-900' : 'text-zinc-200'}`}>{activeSong.originalKey}</span> • {metronomeBpm} BPM
                   </p>
                 </div>
               ) : (
-                <span className="text-xs text-zinc-400">Sem música selecionada</span>
+                <span className={`text-xs ${ui.mutedText}`}>Sem música selecionada</span>
               )}
             </div>
 
             <div className="flex items-center flex-wrap gap-1.5">
-              <div className="flex items-center bg-zinc-950 p-1 rounded-xl border border-zinc-800 shadow-inner">
+              {/* Seletor Dia / Noite / Auto */}
+              <div className={`flex items-center p-0.5 rounded-xl border ${
+                isDay ? 'bg-zinc-100 border-zinc-300' : 'bg-zinc-950 border-zinc-800'
+              }`}>
+                <button
+                  type="button"
+                  onClick={() => setThemePreference('day')}
+                  title="Tema Dia (Fundo branco)"
+                  className={`px-2 py-1 rounded-lg text-xs font-bold flex items-center gap-1 transition-all ${
+                    themePreference === 'day'
+                      ? 'bg-amber-400 text-zinc-950 shadow-sm'
+                      : `${ui.mutedText} hover:text-amber-600`
+                  }`}
+                >
+                  <Sun size={13} />
+                  <span className="hidden sm:inline">Dia</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setThemePreference('night')}
+                  title="Tema Noite (Fundo preto)"
+                  className={`px-2 py-1 rounded-lg text-xs font-bold flex items-center gap-1 transition-all ${
+                    themePreference === 'night'
+                      ? 'bg-zinc-800 text-emerald-400 shadow-sm'
+                      : `${ui.mutedText} hover:text-emerald-500`
+                  }`}
+                >
+                  <Moon size={13} />
+                  <span className="hidden sm:inline">Noite</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setThemePreference('auto')}
+                  title="Automático por horário (Dia 06h–18h / Noite 18h–06h)"
+                  className={`px-2 py-1 rounded-lg text-xs font-bold flex items-center gap-1 transition-all ${
+                    themePreference === 'auto'
+                      ? 'bg-emerald-600 text-white shadow-sm'
+                      : `${ui.mutedText} hover:text-emerald-600`
+                  }`}
+                >
+                  <Clock size={13} />
+                  <span className="hidden md:inline">Auto</span>
+                </button>
+              </div>
+
+              <div className={`flex items-center p-1 rounded-xl border ${
+                isDay ? 'bg-zinc-100 border-zinc-300' : 'bg-zinc-950 border-zinc-800 shadow-inner'
+              }`}>
                 <button
                   type="button"
                   onClick={() => setBassViewMode('4')}
                   className={`px-2 py-1 text-xs rounded-lg font-bold transition-all ${
-                    bassViewMode === '4' ? 'bg-emerald-600 text-white shadow' : 'text-zinc-400 hover:text-white'
+                    bassViewMode === '4' ? 'bg-emerald-600 text-white shadow' : `${ui.mutedText}`
                   }`}
                 >
                   4C
@@ -1378,7 +1858,7 @@ export default function App() {
                   type="button"
                   onClick={() => setBassViewMode('5')}
                   className={`px-2 py-1 text-xs rounded-lg font-bold transition-all ${
-                    bassViewMode === '5' ? 'bg-cyan-600 text-white shadow' : 'text-zinc-400 hover:text-white'
+                    bassViewMode === '5' ? 'bg-cyan-600 text-white shadow' : `${ui.mutedText}`
                   }`}
                 >
                   5C
@@ -1387,7 +1867,7 @@ export default function App() {
                   type="button"
                   onClick={() => setBassViewMode('both')}
                   className={`px-2 py-1 text-xs rounded-lg font-bold transition-all ${
-                    bassViewMode === 'both' ? 'bg-gradient-to-r from-emerald-600 to-cyan-600 text-white shadow' : 'text-zinc-400 hover:text-white'
+                    bassViewMode === 'both' ? 'bg-gradient-to-r from-emerald-600 to-cyan-600 text-white shadow' : `${ui.mutedText}`
                   }`}
                 >
                   4C+5C
@@ -1400,10 +1880,10 @@ export default function App() {
                 title="Alternar modo das tablaturas na cifra"
                 className={`px-2.5 py-1.5 rounded-lg text-xs font-mono font-bold flex items-center gap-1.5 border transition-all ${
                   tabDisplayMode === 'all'
-                    ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40'
+                    ? (isDay ? 'bg-cyan-100 text-cyan-900 border-cyan-300' : 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40')
                     : tabDisplayMode === 'chips'
-                      ? 'bg-zinc-900 text-zinc-200 border-zinc-700'
-                      : 'bg-zinc-950 text-zinc-500 border-zinc-800'
+                      ? `${ui.surfaceBg}`
+                      : `${ui.subBarBg} ${ui.subtleText}`
                 }`}
               >
                 {tabDisplayMode === 'clean' ? <EyeOff size={13} /> : <Eye size={13} />}
@@ -1412,11 +1892,11 @@ export default function App() {
                 </span>
               </button>
 
-              <div className="flex items-center bg-zinc-950 border border-zinc-800 rounded-lg p-0.5">
+              <div className={`flex items-center border rounded-lg p-0.5 ${ui.surfaceBg}`}>
                 <button
                   type="button"
                   onClick={() => setTransposeSemitones(t => t - 1)}
-                  className="p-1 hover:bg-zinc-800 text-emerald-400 rounded-md"
+                  className={`p-1 rounded-md ${ui.accentText} ${isDay ? 'hover:bg-zinc-100' : 'hover:bg-zinc-800'}`}
                   title="Descer meio tom"
                 >
                   <Minus size={14} />
@@ -1427,18 +1907,18 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setTransposeSemitones(t => t + 1)}
-                  className="p-1 hover:bg-zinc-800 text-emerald-400 rounded-md"
+                  className={`p-1 rounded-md ${ui.accentText} ${isDay ? 'hover:bg-zinc-100' : 'hover:bg-zinc-800'}`}
                   title="Subir meio tom"
                 >
                   <Plus size={14} />
                 </button>
               </div>
 
-              <div className="flex items-center bg-zinc-950 border border-zinc-800 rounded-lg p-0.5">
+              <div className={`flex items-center border rounded-lg p-0.5 ${ui.surfaceBg}`}>
                 <button
                   type="button"
                   onClick={() => setMetronomeBpm(b => Math.max(40, b - 2))}
-                  className="p-1 hover:bg-zinc-800 text-zinc-400 hover:text-white rounded-md"
+                  className={`p-1 rounded-md ${ui.mutedText} ${isDay ? 'hover:bg-zinc-100' : 'hover:bg-zinc-800 hover:text-white'}`}
                   title="Diminuir BPM"
                 >
                   <Minus size={13} />
@@ -1447,7 +1927,9 @@ export default function App() {
                   type="button"
                   onClick={handleToggleMetronome}
                   className={`px-2 py-1 rounded-md flex items-center gap-1 font-mono text-xs font-bold transition-all ${
-                    metronomeOn ? 'bg-amber-500 text-zinc-950' : 'bg-zinc-800 text-zinc-300 hover:text-white'
+                    metronomeOn
+                      ? 'bg-amber-500 text-zinc-950'
+                      : (isDay ? 'bg-zinc-100 text-zinc-800 hover:bg-zinc-200' : 'bg-zinc-800 text-zinc-300 hover:text-white')
                   }`}
                   title="Ligar/Desligar Metrônomo"
                 >
@@ -1457,7 +1939,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setMetronomeBpm(b => Math.min(240, b + 2))}
-                  className="p-1 hover:bg-zinc-800 text-zinc-400 hover:text-white rounded-md"
+                  className={`p-1 rounded-md ${ui.mutedText} ${isDay ? 'hover:bg-zinc-100' : 'hover:bg-zinc-800 hover:text-white'}`}
                   title="Aumentar BPM"
                 >
                   <Plus size={13} />
@@ -1475,7 +1957,7 @@ export default function App() {
                 }}
                 title="Modo Palco"
                 className={`p-1.5 rounded-lg border transition-all ${
-                  stageMode ? 'bg-amber-500 text-zinc-950 border-amber-400 font-bold' : 'border-zinc-800 bg-zinc-950 text-zinc-400'
+                  stageMode ? 'bg-amber-500 text-zinc-950 border-amber-400 font-bold' : `${ui.surfaceBg} ${ui.mutedText}`
                 }`}
               >
                 {stageMode ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
@@ -1487,14 +1969,12 @@ export default function App() {
         {/* VISUALIZADOR DA CIFRA */}
         <div
           ref={sheetScrollRef}
-          className={`flex-1 overflow-y-auto px-3 sm:px-6 md:px-8 py-6 select-text transition-all scroll-smooth ${
-            stageMode ? 'bg-zinc-950' : 'bg-gradient-to-b from-zinc-950 via-zinc-900 to-zinc-950'
-          }`}
+          className={`flex-1 overflow-y-auto px-3 sm:px-6 md:px-8 py-6 select-text transition-all scroll-smooth ${ui.sheetBg}`}
         >
           {!activeSong ? (
-            <div className="max-w-xl mx-auto mt-16 p-6 rounded-2xl bg-zinc-900/70 border border-zinc-800 text-center space-y-4">
-              <h2 className="text-lg font-bold text-white">Nenhuma cifra disponível</h2>
-              <p className="text-xs text-zinc-400">
+            <div className={`max-w-xl mx-auto mt-16 p-6 rounded-2xl border text-center space-y-4 ${ui.panelBg}`}>
+              <h2 className={`text-lg font-bold ${isDay ? 'text-zinc-950' : 'text-white'}`}>Nenhuma cifra disponível</h2>
+              <p className={`text-xs ${ui.mutedText}`}>
                 Adicione uma nova música pelo botão + ou restaure o repertório inicial.
               </p>
               <div className="flex items-center justify-center gap-2">
@@ -1508,7 +1988,9 @@ export default function App() {
                 <button
                   type="button"
                   onClick={handleRestoreInitialSongs}
-                  className="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold"
+                  className={`px-4 py-2 rounded-xl text-xs font-semibold ${
+                    isDay ? 'bg-zinc-200 hover:bg-zinc-300 text-zinc-800' : 'bg-zinc-800 hover:bg-zinc-700 text-zinc-200'
+                  }`}
                 >
                   Restaurar Padrão
                 </button>
@@ -1516,17 +1998,36 @@ export default function App() {
             </div>
           ) : (
             <div className="max-w-5xl mx-auto space-y-7 pb-40">
-              <div className="border-b border-zinc-800/80 pb-3 flex flex-wrap items-end justify-between gap-3">
+              <div className={`border-b pb-3 flex flex-wrap items-end justify-between gap-3 ${ui.divider}`}>
                 <div>
-                  <h1 className={`font-black tracking-tight ${stageMode ? 'text-amber-300' : 'text-white'} text-2xl md:text-4xl`}>
+                  <h1 className={`font-black tracking-tight text-2xl md:text-4xl ${
+                    isDay ? 'text-zinc-950' : (stageMode ? 'text-amber-300' : 'text-white')
+                  }`}>
                     {activeSong.title}
                   </h1>
-                  <p className="text-zinc-400 font-medium text-sm md:text-base mt-1">
+                  <p className={`font-medium text-sm md:text-base mt-1 ${ui.mutedText}`}>
                     {activeSong.artist}
                   </p>
                 </div>
 
                 <div className="flex items-center flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setExportBassStrings(bassViewMode === '4' ? '4' : '5');
+                      setCopiedExportFeedback(false);
+                      setIsSocialExportOpen(true);
+                    }}
+                    className={`px-3.5 py-2 rounded-lg font-semibold text-xs flex items-center gap-1.5 transition-all cursor-pointer border ${
+                      isDay
+                        ? 'bg-cyan-50 hover:bg-cyan-100 text-cyan-900 border-cyan-300'
+                        : 'bg-zinc-900 hover:bg-zinc-800 text-cyan-300 border-cyan-500/40'
+                    }`}
+                  >
+                    <Share2 size={14} />
+                    <span>Exportar Vídeo</span>
+                  </button>
+
                   <button
                     type="button"
                     onClick={handleOpenSongEditor}
@@ -1538,30 +2039,32 @@ export default function App() {
                 </div>
               </div>
 
-              {/* MODELO LIMPO ANTES DA INTRO: TOM + SEMITONAR + CAMPO HARMÔNICO */}
-              <div className="space-y-2 pb-2 border-b border-zinc-800/70">
+              {/* TOM + SEMITONAR + CAMPO HARMÔNICO */}
+              <div className={`space-y-2 pb-2 border-b ${ui.divider}`}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5 flex-wrap">
-                    <span className="font-mono font-bold text-sm md:text-base text-amber-400">
+                    <span className={`font-mono font-bold text-sm md:text-base ${
+                      isDay ? 'text-red-600' : 'text-amber-400'
+                    }`}>
                       Tom: {extractRootNote(currentKey)} {activeScaleMode === 'minor' ? '(Menor)' : '(Maior)'}
                     </span>
 
-                    <div className="flex items-center bg-zinc-900 border border-zinc-800 rounded-lg p-0.5">
+                    <div className={`flex items-center border rounded-lg p-0.5 ${ui.surfaceBg}`}>
                       <button
                         type="button"
                         onClick={() => setTransposeSemitones(t => t - 1)}
-                        className="px-2 py-0.5 hover:bg-zinc-800 text-emerald-400 font-mono text-xs font-bold rounded"
+                        className={`px-2 py-0.5 font-mono text-xs font-bold rounded ${ui.accentText} ${isDay ? 'hover:bg-zinc-100' : 'hover:bg-zinc-800'}`}
                         title="Descer meio tom"
                       >
                         -0.5
                       </button>
-                      <span className="px-2 font-mono text-[11px] text-zinc-300">
+                      <span className={`px-2 font-mono text-[11px] ${ui.mutedText}`}>
                         {transposeSemitones === 0 ? 'Original' : `${transposeSemitones > 0 ? '+' : ''}${transposeSemitones} st`}
                       </span>
                       <button
                         type="button"
                         onClick={() => setTransposeSemitones(t => t + 1)}
-                        className="px-2 py-0.5 hover:bg-zinc-800 text-emerald-400 font-mono text-xs font-bold rounded"
+                        className={`px-2 py-0.5 font-mono text-xs font-bold rounded ${ui.accentText} ${isDay ? 'hover:bg-zinc-100' : 'hover:bg-zinc-800'}`}
                         title="Subir meio tom"
                       >
                         +0.5
@@ -1570,7 +2073,7 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => setTransposeSemitones(0)}
-                          className="px-1.5 py-0.5 text-[10px] font-mono text-zinc-400 hover:text-white"
+                          className={`px-1.5 py-0.5 text-[10px] font-mono ${ui.mutedText}`}
                           title="Voltar ao tom original"
                         >
                           Reset
@@ -1579,12 +2082,12 @@ export default function App() {
                     </div>
                   </div>
 
-                  <div className="flex items-center bg-zinc-900 p-0.5 rounded-lg border border-zinc-800">
+                  <div className={`flex items-center p-0.5 rounded-lg border ${ui.surfaceBg}`}>
                     <button
                       type="button"
                       onClick={() => handleToggleSongScaleMode('major')}
                       className={`px-2 py-0.5 rounded text-[11px] font-bold transition-colors ${
-                        activeScaleMode === 'major' ? 'bg-emerald-600 text-white' : 'text-zinc-400 hover:text-white'
+                        activeScaleMode === 'major' ? 'bg-emerald-600 text-white' : `${ui.mutedText}`
                       }`}
                     >
                       Maior
@@ -1593,7 +2096,7 @@ export default function App() {
                       type="button"
                       onClick={() => handleToggleSongScaleMode('minor')}
                       className={`px-2 py-0.5 rounded text-[11px] font-bold transition-colors ${
-                        activeScaleMode === 'minor' ? 'bg-cyan-600 text-white' : 'text-zinc-400 hover:text-white'
+                        activeScaleMode === 'minor' ? 'bg-cyan-600 text-white' : `${ui.mutedText}`
                       }`}
                     >
                       Menor
@@ -1603,17 +2106,16 @@ export default function App() {
 
                 {/* Campo Harmônico compacto em linha (Sistema Nashville) */}
                 <div className="flex flex-wrap items-center gap-1.5 text-xs font-mono">
-                  <span className="text-[11px] text-zinc-400 mr-1">Campo harmônico:</span>
-                  {harmonicField.map((item, idx) => (
+                  <span className={`text-[11px] mr-1 ${ui.mutedText}`}>Campo harmônico:</span>
+                  {harmonicField.map((item) => (
                     <span
                       key={item.degree}
-                      className="inline-flex items-baseline gap-1 px-2 py-0.5 rounded bg-zinc-900/90 border border-zinc-800/90"
+                      className={`inline-flex items-baseline gap-1 px-2 py-0.5 rounded border ${
+                        isDay ? 'bg-zinc-100 border-zinc-200' : 'bg-zinc-900/90 border-zinc-800/90'
+                      }`}
                     >
-                      <span className="text-[10px] text-amber-400/90">{item.degree}</span>
-                      <span className="font-bold text-emerald-400">{item.triad}</span>
-                      {idx < harmonicField.length - 1 && (
-                        <span className="sr-only">,</span>
-                      )}
+                      <span className={`text-[10px] ${isDay ? 'text-zinc-600 font-semibold' : 'text-amber-400/90'}`}>{item.degree}</span>
+                      <span className={`font-bold ${isDay ? 'text-red-600' : 'text-emerald-400'}`}>{item.triad}</span>
                     </span>
                   ))}
                 </div>
@@ -1622,10 +2124,10 @@ export default function App() {
               {activeSong.sections && activeSong.sections.map((section, secIdx) => (
                 <div key={secIdx} className="space-y-6">
                   <div className="flex items-center gap-3">
-                    <span className={`px-2.5 py-1 rounded-md text-xs font-bold uppercase tracking-wider border ${getSectionBadgeStyle(section.sectionName)}`}>
+                    <span className={`px-2.5 py-1 rounded-md text-xs font-bold uppercase tracking-wider border ${getSectionBadgeStyle(section.sectionName, isDay)}`}>
                       [{section.sectionName}]
                     </span>
-                    <div className="h-px flex-1 bg-zinc-800/60" />
+                    <div className={`h-px flex-1 ${isDay ? 'bg-zinc-200' : 'bg-zinc-800/60'}`} />
                   </div>
 
                   <div className="space-y-7 pl-1 md:pl-2">
@@ -1648,14 +2150,12 @@ export default function App() {
 
                               return (
                                 <span key={tIdx} className="inline-flex flex-col mr-1.5 md:mr-2">
-                                  <span className={`font-mono font-bold leading-tight select-none ${
-                                    stageMode ? 'text-amber-400 text-lg md:text-xl' : 'text-amber-400 text-base md:text-lg'
+                                  <span className={`font-mono leading-tight select-none ${ui.chordText} ${
+                                    stageMode ? 'text-lg md:text-xl' : 'text-base md:text-lg'
                                   } min-h-[1.5rem]`}>
                                     {transposedChord || '\u00A0'}
                                   </span>
-                                  <span className={`font-medium tracking-normal select-text ${
-                                    stageMode ? 'text-zinc-100 font-semibold' : 'text-zinc-200'
-                                  }`}>
+                                  <span className={`tracking-normal select-text ${ui.lyricText}`}>
                                     {token.text || '\u00A0'}
                                   </span>
                                 </span>
@@ -1670,8 +2170,8 @@ export default function App() {
                                 onClick={() => toggleLineTab(secIdx, lineIdx)}
                                 className={`text-[11px] flex items-center gap-1 px-2 py-0.5 rounded font-mono transition-all border ${
                                   isTabVisible
-                                    ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40'
-                                    : 'bg-zinc-900/70 text-zinc-400 border-zinc-800/80 hover:text-zinc-200'
+                                    ? (isDay ? 'bg-cyan-100 text-cyan-900 border-cyan-300' : 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40')
+                                    : `${ui.surfaceBg} ${ui.mutedText}`
                                 }`}
                               >
                                 <Guitar size={11} />
@@ -1682,7 +2182,11 @@ export default function App() {
                                 <button
                                   type="button"
                                   onClick={() => handleOpenTabEditor(secIdx, lineIdx)}
-                                  className="text-[11px] flex items-center gap-1 px-2 py-0.5 rounded font-mono bg-zinc-900/80 text-amber-400/90 border border-amber-500/25 hover:bg-amber-500/10"
+                                  className={`text-[11px] flex items-center gap-1 px-2 py-0.5 rounded font-mono border ${
+                                    isDay
+                                      ? 'bg-red-50 text-red-700 border-red-200 hover:bg-red-100'
+                                      : 'bg-zinc-900/80 text-amber-400/90 border-amber-500/25 hover:bg-amber-500/10'
+                                  }`}
                                 >
                                   <Edit3 size={11} />
                                   <span>Editar Tab</span>
@@ -1692,21 +2196,25 @@ export default function App() {
                           )}
 
                           {isTabVisible && (
-                            <div className="mt-2.5 p-3 bg-zinc-950/95 rounded-xl border border-zinc-800 space-y-3 shadow-lg">
+                            <div className={`mt-2.5 p-3 rounded-xl border space-y-3 shadow-lg ${ui.panelBg}`}>
                               <div className="grid grid-cols-1 gap-3">
                                 {(bassViewMode === '4' || bassViewMode === 'both') && (
-                                  <div className="bg-zinc-900/80 p-2.5 rounded-lg border border-zinc-800/80">
-                                    <span className="text-[10px] font-bold text-emerald-400 font-mono block mb-1">4 Cordas (E-A-D-G)</span>
-                                    <pre className="font-mono text-[11px] leading-snug text-emerald-300 overflow-x-auto p-1.5 bg-zinc-950 rounded custom-scrollbar">
+                                  <div className={`p-2.5 rounded-lg border ${ui.surfaceBg}`}>
+                                    <span className={`text-[10px] font-bold font-mono block mb-1 ${ui.accentText}`}>4 Cordas (E-A-D-G)</span>
+                                    <pre className={`font-mono text-[11px] leading-snug overflow-x-auto p-1.5 rounded custom-scrollbar ${
+                                      isDay ? 'bg-zinc-100 text-zinc-900' : 'bg-zinc-950 text-emerald-300'
+                                    }`}>
                                       {tab4Content}
                                     </pre>
                                   </div>
                                 )}
 
                                 {(bassViewMode === '5' || bassViewMode === 'both') && (
-                                  <div className="bg-zinc-900/80 p-2.5 rounded-lg border border-cyan-800/40">
-                                    <span className="text-[10px] font-bold text-cyan-400 font-mono block mb-1">5 Cordas (B-E-A-D-G)</span>
-                                    <pre className="font-mono text-[11px] leading-snug text-cyan-300 overflow-x-auto p-1.5 bg-zinc-950 rounded custom-scrollbar">
+                                  <div className={`p-2.5 rounded-lg border ${ui.surfaceBg}`}>
+                                    <span className={`text-[10px] font-bold font-mono block mb-1 ${isDay ? 'text-cyan-700' : 'text-cyan-400'}`}>5 Cordas (B-E-A-D-G)</span>
+                                    <pre className={`font-mono text-[11px] leading-snug overflow-x-auto p-1.5 rounded custom-scrollbar ${
+                                      isDay ? 'bg-zinc-100 text-zinc-900' : 'bg-zinc-950 text-cyan-300'
+                                    }`}>
                                       {tab5Content}
                                     </pre>
                                   </div>
@@ -1749,20 +2257,139 @@ export default function App() {
         )}
       </main>
 
+      {/* MODAL DE EXPORTAÇÃO PARA VÍDEOS (YOUTUBE / TIKTOK) */}
+      {isSocialExportOpen && activeSong && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 select-text">
+          <div className={`border w-full max-w-2xl rounded-2xl shadow-2xl flex flex-col overflow-hidden max-h-[90vh] ${ui.panelBg}`}>
+            <div className={`p-4 border-b flex items-center justify-between gap-2 ${ui.subBarBg}`}>
+              <div className="flex items-center gap-2">
+                <Share2 className={isDay ? 'text-cyan-700' : 'text-cyan-400'} size={18} />
+                <h3 className="font-bold text-sm">Exportar Texto para Vídeo (YouTube / TikTok)</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsSocialExportOpen(false)}
+                className={`p-1.5 ${ui.mutedText}`}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="p-4 space-y-3 overflow-y-auto flex-1 custom-scrollbar">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className={`flex items-center p-1 rounded-xl border ${ui.surfaceBg}`}>
+                  <button
+                    type="button"
+                    onClick={() => setExportPlatform('youtube')}
+                    className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${
+                      exportPlatform === 'youtube' ? 'bg-red-600 text-white shadow' : `${ui.mutedText}`
+                    }`}
+                  >
+                    YouTube (Descrição + Capítulos)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setExportPlatform('tiktok')}
+                    className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${
+                      exportPlatform === 'tiktok' ? 'bg-cyan-600 text-white shadow' : `${ui.mutedText}`
+                    }`}
+                  >
+                    TikTok / Reels (Curto)
+                  </button>
+                </div>
+
+                {exportPlatform === 'youtube' && (
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setExportIncludeTabs(v => !v)}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-mono font-bold border ${
+                        exportIncludeTabs
+                          ? (isDay ? 'bg-emerald-100 text-emerald-900 border-emerald-300' : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40')
+                          : `${ui.surfaceBg} ${ui.mutedText}`
+                      }`}
+                    >
+                      {exportIncludeTabs ? 'Com Tabs' : 'Sem Tabs'}
+                    </button>
+
+                    {exportIncludeTabs && (
+                      <div className={`flex items-center p-0.5 rounded-lg border ${ui.surfaceBg}`}>
+                        <button
+                          type="button"
+                          onClick={() => setExportBassStrings('4')}
+                          className={`px-2 py-0.5 rounded text-xs font-mono font-bold ${
+                            exportBassStrings === '4' ? 'bg-emerald-600 text-white' : `${ui.mutedText}`
+                          }`}
+                        >
+                          4C
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setExportBassStrings('5')}
+                          className={`px-2 py-0.5 rounded text-xs font-mono font-bold ${
+                            exportBassStrings === '5' ? 'bg-cyan-600 text-white' : `${ui.mutedText}`
+                          }`}
+                        >
+                          5C
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <textarea
+                readOnly
+                value={generatedVideoText}
+                rows={13}
+                className={`w-full font-mono text-xs border rounded-xl p-3 focus:outline-none leading-relaxed ${ui.surfaceBg}`}
+              />
+            </div>
+
+            <div className={`p-4 border-t flex items-center justify-between gap-2 ${ui.subBarBg}`}>
+              <span className={`text-[11px] ${ui.mutedText}`}>
+                Pronto para colar na descrição ou legenda do seu vídeo.
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsSocialExportOpen(false)}
+                  className={`px-4 py-2 rounded-xl text-xs font-semibold ${
+                    isDay ? 'bg-zinc-200 text-zinc-800' : 'bg-zinc-800 text-zinc-300'
+                  }`}
+                >
+                  Fechar
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCopyExportText}
+                  className="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow"
+                >
+                  {copiedExportFeedback ? <Check size={15} /> : <Copy size={15} />}
+                  <span>{copiedExportFeedback ? 'Copiado!' : 'Copiar Texto'}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* MODAL COMPLETO DE EDIÇÃO DE CIFRA, SEÇÕES E TABLATURAS */}
       {isFullSongEditorOpen && (
-        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 select-text">
-          <div className="bg-zinc-900 border border-zinc-800 w-full max-w-4xl rounded-2xl shadow-2xl flex flex-col overflow-hidden max-h-[92vh]">
-            <div className="p-4 bg-zinc-950 border-b border-zinc-800 flex items-center justify-between gap-2">
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 select-text">
+          <div className={`border w-full max-w-4xl rounded-2xl shadow-2xl flex flex-col overflow-hidden max-h-[92vh] ${ui.panelBg}`}>
+            <div className={`p-4 border-b flex items-center justify-between gap-2 ${ui.subBarBg}`}>
               <div className="flex items-center gap-2">
-                <Edit3 className="text-emerald-400" size={18} />
-                <h3 className="font-bold text-sm text-white">Editar Cifra & Estrutura</h3>
+                <Edit3 className={ui.accentText} size={18} />
+                <h3 className="font-bold text-sm">Editar Cifra & Estrutura</h3>
               </div>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setRawTextImportModal(true)}
-                  className="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-cyan-300 text-xs font-semibold flex items-center gap-1"
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 ${
+                    isDay ? 'bg-cyan-100 hover:bg-cyan-200 text-cyan-900' : 'bg-zinc-800 hover:bg-zinc-700 text-cyan-300'
+                  }`}
                 >
                   <Layers size={13} />
                   <span>Colar Cifra Bruta</span>
@@ -1770,7 +2397,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setIsFullSongEditorOpen(false)}
-                  className="p-1.5 text-zinc-400 hover:text-white"
+                  className={`p-1.5 ${ui.mutedText}`}
                 >
                   <X size={18} />
                 </button>
@@ -1780,47 +2407,47 @@ export default function App() {
             <div className="p-4 overflow-y-auto space-y-4 flex-1 custom-scrollbar">
               <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
                 <div className="sm:col-span-2">
-                  <label className="text-[11px] font-semibold text-zinc-400 block mb-1">Título</label>
+                  <label className={`text-[11px] font-semibold block mb-1 ${ui.mutedText}`}>Título</label>
                   <input
                     type="text"
                     value={editSongForm.title}
                     onChange={(e) => setEditSongForm({ ...editSongForm, title: e.target.value })}
-                    className="w-full bg-zinc-950 border border-zinc-800 text-xs rounded-xl px-3 py-2 text-white focus:outline-none focus:border-emerald-500"
+                    className={`w-full border text-xs rounded-xl px-3 py-2 focus:outline-none focus:border-emerald-500 ${ui.surfaceBg}`}
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-semibold text-zinc-400 block mb-1">Tom Original</label>
+                  <label className={`text-[11px] font-semibold block mb-1 ${ui.mutedText}`}>Tom Original</label>
                   <input
                     type="text"
                     value={editSongForm.originalKey}
                     onChange={(e) => setEditSongForm({ ...editSongForm, originalKey: e.target.value })}
-                    className="w-full bg-zinc-950 border border-zinc-800 text-xs font-mono rounded-xl px-3 py-2 text-emerald-400 focus:outline-none focus:border-emerald-500"
+                    className={`w-full border text-xs font-mono rounded-xl px-3 py-2 focus:outline-none focus:border-emerald-500 ${ui.surfaceBg} ${isDay ? 'text-red-600 font-bold' : 'text-emerald-400'}`}
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-semibold text-zinc-400 block mb-1">Escala</label>
+                  <label className={`text-[11px] font-semibold block mb-1 ${ui.mutedText}`}>Escala</label>
                   <select
                     value={editSongForm.scaleMode}
                     onChange={(e) => setEditSongForm({ ...editSongForm, scaleMode: e.target.value })}
-                    className="w-full bg-zinc-950 border border-zinc-800 text-xs rounded-xl px-3 py-2 text-zinc-200 focus:outline-none focus:border-emerald-500"
+                    className={`w-full border text-xs rounded-xl px-3 py-2 focus:outline-none focus:border-emerald-500 ${ui.surfaceBg}`}
                   >
                     <option value="major">Maior</option>
                     <option value="minor">Menor</option>
                   </select>
                 </div>
                 <div>
-                  <label className="text-[11px] font-semibold text-zinc-400 block mb-1">BPM</label>
+                  <label className={`text-[11px] font-semibold block mb-1 ${ui.mutedText}`}>BPM</label>
                   <input
                     type="number"
                     value={editSongForm.bpm}
                     onChange={(e) => setEditSongForm({ ...editSongForm, bpm: e.target.value })}
-                    className="w-full bg-zinc-950 border border-zinc-800 text-xs font-mono rounded-xl px-3 py-2 text-white focus:outline-none focus:border-emerald-500"
+                    className={`w-full border text-xs font-mono rounded-xl px-3 py-2 focus:outline-none focus:border-emerald-500 ${ui.surfaceBg}`}
                   />
                 </div>
               </div>
 
               {/* Abas de Seções */}
-              <div className="flex items-center gap-2 flex-wrap border-b border-zinc-800 pb-3">
+              <div className={`flex items-center gap-2 flex-wrap border-b pb-3 ${ui.divider}`}>
                 {editSongForm.sections.map((sec, idx) => (
                   <button
                     key={idx}
@@ -1833,7 +2460,7 @@ export default function App() {
                     className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
                       activeSectionIdx === idx
                         ? 'bg-emerald-600 text-white'
-                        : 'bg-zinc-800 text-zinc-300 hover:bg-zinc-700'
+                        : (isDay ? 'bg-zinc-200 text-zinc-800 hover:bg-zinc-300' : 'bg-zinc-800 text-zinc-300 hover:bg-zinc-700')
                     }`}
                   >
                     {sec.sectionName || `Seção ${idx + 1}`}
@@ -1842,15 +2469,17 @@ export default function App() {
               </div>
 
               {/* Botões rápidos para adicionar seções */}
-              <div className="bg-zinc-950/70 p-2.5 rounded-xl border border-zinc-800/80 space-y-2">
-                <span className="text-[10px] font-bold text-zinc-400 uppercase block">
+              <div className={`p-2.5 rounded-xl border space-y-2 ${ui.surfaceBg}`}>
+                <span className={`text-[10px] font-bold uppercase block ${ui.mutedText}`}>
                   Adicionar Seção
                 </span>
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <button
                     type="button"
                     onClick={() => handleAddSection('Nova Seção')}
-                    className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-zinc-900 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/10 flex items-center gap-1"
+                    className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border flex items-center gap-1 ${
+                      isDay ? 'bg-emerald-50 text-emerald-800 border-emerald-300' : 'bg-zinc-900 text-emerald-400 border-emerald-500/30'
+                    }`}
                   >
                     <Plus size={13} />
                     <span>Seção</span>
@@ -1861,7 +2490,9 @@ export default function App() {
                       key={secLabel}
                       type="button"
                       onClick={() => handleAddSection(secLabel)}
-                      className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border border-zinc-700/70 transition-colors"
+                      className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+                        isDay ? 'bg-zinc-100 hover:bg-zinc-200 text-zinc-800 border-zinc-300' : 'bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border-zinc-700/70'
+                      }`}
                     >
                       + {secLabel}
                     </button>
@@ -1871,31 +2502,119 @@ export default function App() {
 
               {/* Nome da seção ativa */}
               <div className="flex items-center gap-2">
-                <span className="text-[11px] font-bold text-zinc-400 uppercase shrink-0">Nome da Seção:</span>
+                <span className={`text-[11px] font-bold uppercase shrink-0 ${ui.mutedText}`}>Nome da Seção:</span>
                 <input
                   type="text"
                   value={currentEditSection.sectionName || ''}
                   onChange={(e) => updateSectionNameInEditor(activeSectionIdx, e.target.value)}
-                  className="flex-1 bg-zinc-950 border border-zinc-800 text-xs rounded-lg px-3 py-1.5 text-white focus:outline-none focus:border-emerald-500"
+                  className={`flex-1 border text-xs rounded-lg px-3 py-1.5 focus:outline-none focus:border-emerald-500 ${ui.surfaceBg}`}
                 />
               </div>
 
-              {/* Atalhos rápidos de acordes para a sílaba selecionada */}
-              <div className="bg-zinc-950 p-3 rounded-xl border border-zinc-800 space-y-2">
-                <span className="text-[10px] font-bold text-zinc-400 uppercase block">
-                  1. Clique na sílaba/palavra abaixo • 2. Clique na nota para colocar em cima dela
-                </span>
-                <div className="flex flex-wrap gap-1.5">
-                  {COMMON_CHORD_BUTTONS.map(chord => (
+              {/* SELETOR EM ROLETA */}
+              <div className={`p-3 rounded-xl border space-y-3 ${ui.surfaceBg}`}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className={`text-[10px] font-bold uppercase ${ui.mutedText}`}>
+                    Roleta de Acordes • Gire ou toque para montar o acorde da sílaba
+                  </span>
+                  <div className="flex items-center gap-2">
                     <button
-                      key={chord}
                       type="button"
-                      onClick={() => insertChordIntoActiveSyllable(chord)}
-                      className="px-2 py-1 rounded bg-zinc-900 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-zinc-800 text-xs font-mono font-bold transition-colors"
+                      onClick={handleToggleFlatsInEditor}
+                      className={`px-2 py-1 rounded-lg text-[10px] font-mono font-bold border ${
+                        isDay ? 'bg-cyan-50 text-cyan-900 border-cyan-300' : 'bg-zinc-900 hover:bg-zinc-800 text-cyan-300 border-zinc-700'
+                      }`}
                     >
-                      {chord}
+                      Notação: {preferFlats ? 'Bemóis (b)' : 'Sustenidos (#)'}
                     </button>
-                  ))}
+                    <button
+                      type="button"
+                      onClick={() => insertChordIntoActiveSyllable(builtWheelChord)}
+                      className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-mono font-black flex items-center gap-1.5 shadow active:scale-95 transition-all"
+                    >
+                      <Check size={14} />
+                      <span>Aplicar {builtWheelChord}</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 sm:gap-3">
+                  <WheelPicker
+                    title="1. Fundamental"
+                    items={rootWheelItems}
+                    selectedValue={wheelRootNote}
+                    onChange={setWheelRootNote}
+                    isLight={isDay}
+                  />
+                  <WheelPicker
+                    title="2. Variação"
+                    items={CHORD_VARIATIONS_WHEEL}
+                    selectedValue={wheelVariation}
+                    onChange={setWheelVariation}
+                    isLight={isDay}
+                  />
+                  <WheelPicker
+                    title="3. Baixo (/)"
+                    items={bassWheelItems}
+                    selectedValue={wheelBassNote}
+                    onChange={setWheelBassNote}
+                    isLight={isDay}
+                  />
+                </div>
+
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-1">
+                  <div className="flex items-center gap-1.5 flex-1">
+                    <input
+                      type="text"
+                      value={customChordInput}
+                      onChange={(e) => setCustomChordInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && customChordInput.trim()) {
+                          e.preventDefault();
+                          insertChordIntoActiveSyllable(customChordInput.trim());
+                          setCustomChordInput('');
+                        }
+                      }}
+                      placeholder={`Cifra personalizada (ex: ${builtWheelChord}, ${wheelRootNote}6/9, ${wheelRootNote}7(#9))`}
+                      className={`flex-1 border text-xs font-mono rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-emerald-500 ${ui.surfaceBg}`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (customChordInput.trim()) {
+                          insertChordIntoActiveSyllable(customChordInput.trim());
+                          setCustomChordInput('');
+                        }
+                      }}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold shrink-0 ${
+                        isDay ? 'bg-zinc-200 hover:bg-zinc-300 text-zinc-900' : 'bg-zinc-800 hover:bg-zinc-700 text-emerald-300'
+                      }`}
+                    >
+                      Inserir
+                    </button>
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <span className={`text-[10px] font-bold uppercase block ${ui.subtleText}`}>
+                    Atalhos rápidos
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {COMMON_CHORD_BUTTONS.map(chord => (
+                      <button
+                        key={chord}
+                        type="button"
+                        onClick={() => insertChordIntoActiveSyllable(chord)}
+                        className={`px-2 py-1 rounded border text-xs font-mono font-bold transition-colors ${
+                          isDay
+                            ? 'bg-zinc-100 hover:bg-red-600 text-red-600 hover:text-white border-zinc-300'
+                            : 'bg-zinc-900 hover:bg-emerald-600 text-zinc-200 hover:text-white border-zinc-800'
+                        }`}
+                      >
+                        {chord}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
 
@@ -1912,12 +2631,12 @@ export default function App() {
                       onClick={() => setActiveLineIdx(lIdx)}
                       className={`p-3 rounded-xl border transition-all space-y-2 ${
                         isFocusedLine
-                          ? 'bg-zinc-950 border-emerald-500/60'
-                          : 'bg-zinc-950/60 border-zinc-800/80'
+                          ? `${ui.surfaceBg} border-emerald-500 ring-1 ring-emerald-500/30`
+                          : `${ui.surfaceBg} opacity-90`
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[10px] font-mono text-zinc-500">Linha {lIdx + 1}</span>
+                        <span className={`text-[10px] font-mono ${ui.subtleText}`}>Linha {lIdx + 1}</span>
                         <div className="flex items-center gap-2">
                           <button
                             type="button"
@@ -1926,7 +2645,7 @@ export default function App() {
                               setIsFullSongEditorOpen(false);
                               handleOpenTabEditor(activeSectionIdx, lIdx);
                             }}
-                            className="text-[11px] font-mono text-cyan-400 hover:text-cyan-300 flex items-center gap-1"
+                            className={`text-[11px] font-mono flex items-center gap-1 ${isDay ? 'text-cyan-700 hover:text-cyan-900' : 'text-cyan-400 hover:text-cyan-300'}`}
                           >
                             <Guitar size={12} />
                             <span>Editar Tab desta linha</span>
@@ -1938,7 +2657,7 @@ export default function App() {
                                 e.stopPropagation();
                                 handleRemoveLine(activeSectionIdx, lIdx);
                               }}
-                              className="text-[11px] text-red-400 hover:text-red-300"
+                              className="text-[11px] text-red-500 hover:text-red-600"
                             >
                               Remover
                             </button>
@@ -1952,22 +2671,26 @@ export default function App() {
                         onFocus={() => setActiveLineIdx(lIdx)}
                         onChange={(e) => updateLineTextInEditor(activeSectionIdx, lIdx, e.target.value)}
                         placeholder="Digite a letra da linha..."
-                        className="w-full bg-zinc-900 border border-zinc-800 text-xs font-mono rounded-lg px-3 py-2 text-zinc-100 focus:outline-none focus:border-emerald-500"
+                        className={`w-full border text-xs font-mono rounded-lg px-3 py-2 focus:outline-none focus:border-emerald-500 ${
+                          isDay ? 'bg-zinc-50 border-zinc-300 text-zinc-950' : 'bg-zinc-900 border-zinc-800 text-zinc-100'
+                        }`}
                       />
 
-                      <div className="pt-2 border-t border-zinc-800/70">
+                      <div className={`pt-2 border-t ${ui.divider}`}>
                         <div className="flex items-center justify-between mb-1.5">
-                          <span className="text-[10px] font-mono text-zinc-400">
+                          <span className={`text-[10px] font-mono ${ui.mutedText}`}>
                             Toque na sílaba para colocar nota (toque na nota para remover):
                           </span>
                           {isFocusedLine && (
-                            <span className="text-[10px] font-mono text-emerald-400">
+                            <span className={`text-[10px] font-mono font-bold ${ui.accentText}`}>
                               Sílaba alvo: "{currentTargetSlot?.label?.trim() || 'espaço'}"
                             </span>
                           )}
                         </div>
 
-                        <div className="flex flex-wrap items-end gap-y-2 px-2 py-2 bg-zinc-900/70 rounded-lg border border-zinc-800/80">
+                        <div className={`flex flex-wrap items-end gap-y-2 px-2 py-2 rounded-lg border ${
+                          isDay ? 'bg-zinc-100 border-zinc-200' : 'bg-zinc-900/70 border-zinc-800/80'
+                        }`}>
                           {slots.map((slot, sIdx) => {
                             const isSelectedSlot = isFocusedLine && selectedSlotIdx === sIdx;
                             return (
@@ -1979,7 +2702,7 @@ export default function App() {
                                   setSelectedSlotIdx(sIdx);
                                 }}
                                 className={`inline-flex flex-col items-start cursor-pointer rounded px-0.5 transition-colors ${
-                                  isSelectedSlot ? 'bg-emerald-500/20 ring-1 ring-emerald-500/60' : 'hover:bg-zinc-800/80'
+                                  isSelectedSlot ? 'bg-emerald-500/20 ring-1 ring-emerald-500/60' : (isDay ? 'hover:bg-zinc-200/70' : 'hover:bg-zinc-800/80')
                                 }`}
                               >
                                 <button
@@ -1999,13 +2722,15 @@ export default function App() {
                                   title={slot.chord ? `Clique para remover ${slot.chord}` : 'Clique na nota acima para aplicar aqui'}
                                   className={`font-mono font-bold text-[11px] leading-none min-h-[15px] px-1 rounded ${
                                     slot.chord
-                                      ? 'text-amber-300 bg-amber-500/20 hover:bg-red-500/20 hover:text-red-300'
+                                      ? (isDay
+                                          ? 'text-red-600 bg-red-100 hover:bg-red-200 hover:text-red-800'
+                                          : 'text-amber-300 bg-amber-500/20 hover:bg-red-500/20 hover:text-red-300')
                                       : 'text-transparent'
                                   }`}
                                 >
                                   {slot.chord || '·'}
                                 </button>
-                                <span className="text-xs text-zinc-100 leading-tight whitespace-pre">
+                                <span className={`text-xs leading-tight whitespace-pre ${ui.lyricText}`}>
                                   {slot.label}
                                 </span>
                               </div>
@@ -2020,7 +2745,11 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => handleAddLineToSection(activeSectionIdx)}
-                  className="w-full py-2 rounded-xl border border-dashed border-zinc-700 hover:border-emerald-500/60 text-xs font-semibold text-zinc-300 hover:text-emerald-300 flex items-center justify-center gap-1.5"
+                  className={`w-full py-2 rounded-xl border border-dashed text-xs font-semibold flex items-center justify-center gap-1.5 ${
+                    isDay
+                      ? 'border-zinc-300 hover:border-emerald-500 text-zinc-700 hover:text-emerald-700'
+                      : 'border-zinc-700 hover:border-emerald-500/60 text-zinc-300 hover:text-emerald-300'
+                  }`}
                 >
                   <Plus size={14} />
                   <span>Adicionar linha à seção</span>
@@ -2028,11 +2757,13 @@ export default function App() {
               </div>
             </div>
 
-            <div className="p-4 bg-zinc-950 border-t border-zinc-800 flex justify-end gap-2">
+            <div className={`p-4 border-t flex justify-end gap-2 ${ui.subBarBg}`}>
               <button
                 type="button"
                 onClick={() => setIsFullSongEditorOpen(false)}
-                className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-semibold"
+                className={`px-4 py-2 rounded-xl text-xs font-semibold ${
+                  isDay ? 'bg-zinc-200 hover:bg-zinc-300 text-zinc-800' : 'bg-zinc-800 hover:bg-zinc-700 text-zinc-300'
+                }`}
               >
                 Cancelar
               </button>
@@ -2050,20 +2781,20 @@ export default function App() {
 
       {/* SUBMODAL PARA COLAR CIFRA BRUTA */}
       {rawTextImportModal && (
-        <div className="fixed inset-0 z-[60] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 select-text">
-          <div className="bg-zinc-900 border border-zinc-800 w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden flex flex-col">
-            <div className="p-4 bg-zinc-950 border-b border-zinc-800 flex items-center justify-between">
-              <h4 className="font-bold text-sm text-white">Converter Cifra Colada</h4>
+        <div className="fixed inset-0 z-[60] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 select-text">
+          <div className={`border w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden flex flex-col ${ui.panelBg}`}>
+            <div className={`p-4 border-b flex items-center justify-between ${ui.subBarBg}`}>
+              <h4 className="font-bold text-sm">Converter Cifra Colada</h4>
               <button
                 type="button"
                 onClick={() => setRawTextImportModal(false)}
-                className="p-1 text-zinc-400 hover:text-white"
+                className={`p-1 ${ui.mutedText}`}
               >
                 <X size={18} />
               </button>
             </div>
             <div className="p-4 space-y-3">
-              <p className="text-xs text-zinc-400">
+              <p className={`text-xs ${ui.mutedText}`}>
                 Cole a cifra com acordes em cima da letra ou entre colchetes. O editor organiza em seções automaticamente.
               </p>
               <textarea
@@ -2071,14 +2802,16 @@ export default function App() {
                 onChange={(e) => setRawCifraInput(e.target.value)}
                 rows={10}
                 placeholder={"[Verso]\n G D/F#\nMesmo sem flores no jardim"}
-                className="w-full bg-zinc-950 font-mono text-xs text-emerald-300 border border-zinc-800 rounded-xl p-3 focus:outline-none focus:border-emerald-500"
+                className={`w-full font-mono text-xs border rounded-xl p-3 focus:outline-none focus:border-emerald-500 ${ui.surfaceBg} ${ui.accentText}`}
               />
             </div>
-            <div className="p-4 bg-zinc-950 border-t border-zinc-800 flex justify-end gap-2">
+            <div className={`p-4 border-t flex justify-end gap-2 ${ui.subBarBg}`}>
               <button
                 type="button"
                 onClick={() => setRawTextImportModal(false)}
-                className="px-4 py-2 bg-zinc-800 text-zinc-300 rounded-xl text-xs font-semibold"
+                className={`px-4 py-2 rounded-xl text-xs font-semibold ${
+                  isDay ? 'bg-zinc-200 text-zinc-800' : 'bg-zinc-800 text-zinc-300'
+                }`}
               >
                 Voltar
               </button>
@@ -2096,25 +2829,25 @@ export default function App() {
 
       {/* MODAL DE EDIÇÃO DE TABLATURA & FRETBOARD */}
       {editingTabState && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-zinc-900 border border-zinc-800 w-full max-w-3xl rounded-2xl shadow-2xl flex flex-col overflow-hidden max-h-[90vh]">
-            <div className="p-4 bg-zinc-950 border-b border-zinc-800 flex items-center justify-between">
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className={`border w-full max-w-3xl rounded-2xl shadow-2xl flex flex-col overflow-hidden max-h-[90vh] ${ui.panelBg}`}>
+            <div className={`p-4 border-b flex items-center justify-between ${ui.subBarBg}`}>
               <div className="flex items-center gap-2">
-                <Guitar className="text-emerald-400" size={20} />
-                <h3 className="font-bold text-sm text-white">Editor de Tablatura (4 & 5 Cordas)</h3>
+                <Guitar className={ui.accentText} size={20} />
+                <h3 className="font-bold text-sm">Editor de Tablatura (4 & 5 Cordas)</h3>
               </div>
-              <button type="button" onClick={() => setEditingTabState(null)} className="p-1.5 text-zinc-400 hover:text-white">
+              <button type="button" onClick={() => setEditingTabState(null)} className={`p-1.5 ${ui.mutedText}`}>
                 <X size={18} />
               </button>
             </div>
 
             <div className="p-4 overflow-y-auto space-y-4 flex-1">
-              <div className="flex gap-2 border-b border-zinc-800 pb-3">
+              <div className={`flex gap-2 border-b pb-3 ${ui.divider}`}>
                 <button
                   type="button"
                   onClick={() => setEditingTabState({ ...editingTabState, activeTabType: 'tab4' })}
                   className={`px-3 py-1.5 rounded-lg text-xs font-bold font-mono ${
-                    editingTabState.activeTabType === 'tab4' ? 'bg-emerald-600 text-white' : 'bg-zinc-800 text-zinc-400'
+                    editingTabState.activeTabType === 'tab4' ? 'bg-emerald-600 text-white' : (isDay ? 'bg-zinc-200 text-zinc-700' : 'bg-zinc-800 text-zinc-400')
                   }`}
                 >
                   4 Cordas (EADG)
@@ -2123,26 +2856,28 @@ export default function App() {
                   type="button"
                   onClick={() => setEditingTabState({ ...editingTabState, activeTabType: 'tab5' })}
                   className={`px-3 py-1.5 rounded-lg text-xs font-bold font-mono ${
-                    editingTabState.activeTabType === 'tab5' ? 'bg-cyan-600 text-white' : 'bg-zinc-800 text-zinc-400'
+                    editingTabState.activeTabType === 'tab5' ? 'bg-cyan-600 text-white' : (isDay ? 'bg-zinc-200 text-zinc-700' : 'bg-zinc-800 text-zinc-400')
                   }`}
                 >
                   5 Cordas (BEADG)
                 </button>
               </div>
 
-              <div className="bg-zinc-950 p-3 rounded-xl border border-zinc-800 space-y-2">
-                <span className="text-[11px] font-bold text-zinc-300 uppercase block">Fretboard Interativo</span>
+              <div className={`p-3 rounded-xl border space-y-2 ${ui.surfaceBg}`}>
+                <span className={`text-[11px] font-bold uppercase block ${ui.mutedText}`}>Fretboard Interativo</span>
                 <div className="space-y-1.5 overflow-x-auto py-2">
                   {['G', 'D', 'A', 'E', ...(editingTabState.activeTabType === 'tab5' ? ['B'] : [])].map(strName => (
                     <div key={strName} className="flex items-center gap-1 min-w-[500px]">
-                      <span className="w-6 font-mono text-xs font-bold text-emerald-400 text-center">{strName}</span>
+                      <span className={`w-6 font-mono text-xs font-bold text-center ${ui.accentText}`}>{strName}</span>
                       <div className="flex gap-1 flex-1">
                         {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(fret => (
                           <button
                             key={fret}
                             type="button"
                             onClick={() => insertFretFromBoard(strName, fret)}
-                            className="flex-1 h-8 rounded text-[10px] font-mono font-bold bg-zinc-900 text-zinc-300 hover:bg-zinc-800 border border-zinc-800 flex flex-col items-center justify-center"
+                            className={`flex-1 h-8 rounded text-[10px] font-mono font-bold border flex flex-col items-center justify-center ${
+                              isDay ? 'bg-zinc-100 text-zinc-800 hover:bg-zinc-200 border-zinc-300' : 'bg-zinc-900 text-zinc-300 hover:bg-zinc-800 border-zinc-800'
+                            }`}
                           >
                             <span>{fret}</span>
                           </button>
@@ -2164,12 +2899,12 @@ export default function App() {
                   }
                 }}
                 rows={6}
-                className="w-full bg-zinc-950 font-mono text-xs text-emerald-300 border border-zinc-800 rounded-xl p-3 focus:outline-none focus:border-emerald-500"
+                className={`w-full font-mono text-xs border rounded-xl p-3 focus:outline-none focus:border-emerald-500 ${ui.surfaceBg} ${ui.accentText}`}
               />
             </div>
 
-            <div className="p-4 bg-zinc-950 border-t border-zinc-800 flex justify-end gap-2">
-              <button type="button" onClick={() => setEditingTabState(null)} className="px-4 py-2 bg-zinc-800 text-zinc-300 rounded-xl text-xs font-semibold">
+            <div className={`p-4 border-t flex justify-end gap-2 ${ui.subBarBg}`}>
+              <button type="button" onClick={() => setEditingTabState(null)} className={`px-4 py-2 rounded-xl text-xs font-semibold ${isDay ? 'bg-zinc-200 text-zinc-800' : 'bg-zinc-800 text-zinc-300'}`}>
                 Cancelar
               </button>
               <button type="button" onClick={handleSaveTab} className="px-5 py-2 bg-emerald-600 text-white rounded-xl text-xs font-bold">
@@ -2182,11 +2917,11 @@ export default function App() {
 
       {/* MODAL DE ADICIONAR MÚSICA */}
       {isAddModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="bg-zinc-900 border border-zinc-800 w-full max-w-2xl rounded-2xl shadow-2xl flex flex-col overflow-hidden">
-            <div className="p-4 bg-zinc-950 border-b border-zinc-800 flex items-center justify-between">
-              <h3 className="font-bold text-sm text-white">Adicionar Nova Música</h3>
-              <button type="button" onClick={() => setIsAddModalOpen(false)} className="p-1.5 text-zinc-400 hover:text-white">
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4">
+          <div className={`border w-full max-w-2xl rounded-2xl shadow-2xl flex flex-col overflow-hidden ${ui.panelBg}`}>
+            <div className={`p-4 border-b flex items-center justify-between ${ui.subBarBg}`}>
+              <h3 className="font-bold text-sm">Adicionar Nova Música</h3>
+              <button type="button" onClick={() => setIsAddModalOpen(false)} className={`p-1.5 ${ui.mutedText}`}>
                 <X size={18} />
               </button>
             </div>
@@ -2198,19 +2933,19 @@ export default function App() {
                   value={newSongTitle}
                   onChange={(e) => setNewSongTitle(e.target.value)}
                   placeholder="Título da Música *"
-                  className="sm:col-span-2 bg-zinc-950 border border-zinc-800 text-xs rounded-xl px-3 py-2 text-white focus:outline-none focus:border-emerald-500"
+                  className={`sm:col-span-2 border text-xs rounded-xl px-3 py-2 focus:outline-none focus:border-emerald-500 ${ui.surfaceBg}`}
                 />
                 <input
                   type="text"
                   value={newSongKey}
                   onChange={(e) => setNewSongKey(e.target.value)}
                   placeholder="Tom (ex: C)"
-                  className="bg-zinc-950 border border-zinc-800 text-xs font-mono rounded-xl px-3 py-2 text-emerald-400 focus:outline-none focus:border-emerald-500"
+                  className={`border text-xs font-mono rounded-xl px-3 py-2 focus:outline-none focus:border-emerald-500 ${ui.surfaceBg} ${isDay ? 'text-red-600 font-bold' : 'text-emerald-400'}`}
                 />
                 <select
                   value={newSongScaleMode}
                   onChange={(e) => setNewSongScaleMode(e.target.value)}
-                  className="bg-zinc-950 border border-zinc-800 text-xs rounded-xl px-3 py-2 text-zinc-200 focus:outline-none focus:border-emerald-500"
+                  className={`border text-xs rounded-xl px-3 py-2 focus:outline-none focus:border-emerald-500 ${ui.surfaceBg}`}
                 >
                   <option value="major">Maior</option>
                   <option value="minor">Menor</option>
@@ -2220,7 +2955,7 @@ export default function App() {
                   value={newSongBpm}
                   onChange={(e) => setNewSongBpm(e.target.value)}
                   placeholder="BPM"
-                  className="bg-zinc-950 border border-zinc-800 text-xs font-mono rounded-xl px-3 py-2 text-white focus:outline-none focus:border-emerald-500"
+                  className={`border text-xs font-mono rounded-xl px-3 py-2 focus:outline-none focus:border-emerald-500 ${ui.surfaceBg}`}
                 />
               </div>
 
@@ -2229,7 +2964,7 @@ export default function App() {
                 value={newSongArtist}
                 onChange={(e) => setNewSongArtist(e.target.value)}
                 placeholder="Artista / Ministério"
-                className="w-full bg-zinc-950 border border-zinc-800 text-xs rounded-xl px-3 py-2 text-white focus:outline-none focus:border-emerald-500"
+                className={`w-full border text-xs rounded-xl px-3 py-2 focus:outline-none focus:border-emerald-500 ${ui.surfaceBg}`}
               />
 
               <textarea
@@ -2237,12 +2972,12 @@ export default function App() {
                 onChange={(e) => setNewSongContent(e.target.value)}
                 rows={8}
                 placeholder="Cole a cifra aqui... (com acordes em colchetes ou estilo Cifra Club)"
-                className="w-full bg-zinc-950 font-mono text-xs text-emerald-300 border border-zinc-800 rounded-xl p-3 focus:outline-none focus:border-emerald-500"
+                className={`w-full font-mono text-xs border rounded-xl p-3 focus:outline-none focus:border-emerald-500 ${ui.surfaceBg} ${ui.accentText}`}
               />
             </div>
 
-            <div className="p-4 bg-zinc-950 border-t border-zinc-800 flex justify-end gap-2">
-              <button type="button" onClick={() => setIsAddModalOpen(false)} className="px-4 py-2 bg-zinc-800 text-zinc-300 rounded-xl text-xs font-semibold">
+            <div className={`p-4 border-t flex justify-end gap-2 ${ui.subBarBg}`}>
+              <button type="button" onClick={() => setIsAddModalOpen(false)} className={`px-4 py-2 rounded-xl text-xs font-semibold ${isDay ? 'bg-zinc-200 text-zinc-800' : 'bg-zinc-800 text-zinc-300'}`}>
                 Cancelar
               </button>
               <button type="button" onClick={handleCreateSong} className="px-5 py-2 bg-emerald-600 text-white rounded-xl text-xs font-bold">
